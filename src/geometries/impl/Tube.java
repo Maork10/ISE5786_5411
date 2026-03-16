@@ -1,0 +1,38 @@
+package geometries.impl;
+
+import primitives.Point;
+import primitives.Ray;
+import primitives.Vector;
+
+/**
+ * The Tube class represents an infinite 3D tube (cylinder) in space.
+ * It is defined by a central axis (Ray) and a radius (inherited from RadialGeometry).
+ *
+ * @author Maor
+ */
+public class Tube extends RadialGeometry {
+
+    /**
+     * The central axis of the tube
+     */
+    protected final Ray _axis;
+
+    /**
+     * Constructor for Tube.
+     * Initializes the central axis and passes the radius to the superclass.
+     *
+     * @param radius the radius of the tube
+     * @param axis   the central axis ray of the tube
+     */
+
+    public Tube(double radius, Ray axis) {
+        super(radius);
+        this._axis = axis;
+    }
+
+    @Override
+    public Vector getNormal(Point point) {
+        // According to the instructions for Stage 1, this returns null
+        return null;
+    }
+}
