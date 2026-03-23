@@ -24,16 +24,22 @@ public class Plane extends Geometry {
 
     /**
      * Constructor that creates a plane from three points.
-     * In this stage, it saves one point as a reference and sets the normal to null.
+     * Calculates the normal vector by computing the cross product of two vectors on the plane.
      *
      * @param p1 first point
      * @param p2 second point
      * @param p3 third point
+     * @throws IllegalArgumentException if the points are collinear or coinciding
      */
     public Plane(Point p1, Point p2, Point p3) {
         this._point = p1;
-        this._normal = null;
-        // Normal calculation from 3 points will be implemented in the next stage
+
+
+        Vector v1 = p2.subtract(p1);
+        Vector v2 = p3.subtract(p1);
+
+
+        this._normal = v1.crossProduct(v2).normalize();
     }
 
     /**
@@ -52,6 +58,4 @@ public class Plane extends Geometry {
     public Vector getNormal(Point point) {
         return _normal;
     }
-
-
 }

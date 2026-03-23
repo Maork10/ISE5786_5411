@@ -28,9 +28,15 @@ public class Sphere extends RadialGeometry {
         this._center = center;
     }
 
+    /**
+     * Calculates the normal vector to the sphere at a given point on its surface.
+     * The normal is the normalized vector from the center to the given point.
+     *
+     * @param point a point on the surface of the sphere
+     * @return the normalized normal vector
+     */
     @Override
     public Vector getNormal(Point point) {
-        // According to the instructions for Stage 1, this returns null
-        return null;
+        return point.subtract(_center).normalize();
     }
 }
