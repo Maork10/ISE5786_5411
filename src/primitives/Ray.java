@@ -50,6 +50,20 @@ public class Ray {
         return _direction;
     }
 
+
+    /**
+     * Calculates a point on the ray at a given distance from the origin.
+     * @param t the distance from the origin
+     * @return the calculated point
+     */
+    public Point getPoint(double t) {
+        if (Util.isZero(t)) {
+            return _origin;
+        }
+        return _origin.add(_direction.scale(t));
+    }
+
+
     @Override
     public boolean equals(Object obj) {
         if (this == obj) return true;
