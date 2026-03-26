@@ -11,7 +11,7 @@ public class Point {
     /**
      * The coordinates of the point, stored as a Double3 object.
      */
-    protected final Double3 _xyz; // שים לב להרשאה ולקידומת הקו התחתון
+    protected final Double3 _xyz; //
 
     /**
      * A constant representing the origin point (0, 0, 0).

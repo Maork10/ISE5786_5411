@@ -2,6 +2,8 @@ package primitives;
 
 import java.util.Objects;
 
+import static primitives.Util.isZero;
+
 /**
  * The Ray class represents a 3D ray in space, defined by a starting point (origin)
  * and a normalized direction vector.
@@ -28,8 +30,8 @@ public class Ray {
      * @param direction the direction vector (will be normalized automatically)
      */
     public Ray(Point origin, Vector direction) {
-        this._origin = origin;
-        this._direction = direction.normalize();
+        _origin = origin;
+        _direction = direction.normalize();
     }
 
     /**
@@ -57,7 +59,7 @@ public class Ray {
      * @return the calculated point
      */
     public Point getPoint(double t) {
-        if (Util.isZero(t)) {
+        if (isZero(t)) {
             return _origin;
         }
         return _origin.add(_direction.scale(t));
@@ -79,6 +81,6 @@ public class Ray {
 
     @Override
     public String toString() {
-        return "Ray: " + _origin + " -> " + _direction;
+        return "Ray: " + _origin + "  " + _direction;
     }
 }
