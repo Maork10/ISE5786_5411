@@ -2,8 +2,6 @@ package primitives;
 
 import java.util.Objects;
 
-import static primitives.Util.isZero;
-
 /**
  * The Ray class represents a 3D ray in space, defined by a starting point (origin)
  * and a normalized direction vector.
@@ -55,14 +53,19 @@ public class Ray {
 
     /**
      * Calculates a point on the ray at a given distance from the origin.
-     * @param t the distance from the origin
+     * Uses exception catching to safely handle cases where scaling results in a zero vector.
+     * * @param t the distance from the origin
+     *
      * @return the calculated point
      */
     public Point getPoint(double t) {
-        if (isZero(t)) {
+        try {
+            return _origin.add(_direction.scale(t));
+        } catch (IllegalArgumentException e) {
+            // If scaling creates a zero vector (because t is 0 or too small),
+            // adding a zero vector just results in the original point.
             return _origin;
         }
-        return _origin.add(_direction.scale(t));
     }
 
 

@@ -4,18 +4,19 @@ import primitives.Point;
 import primitives.Vector;
 
 /**
- * Interface for all geometric objects in the 3D space.
- * All geometric shapes must implement a method to find the normal vector at a given point.
- *
- * @author Maor
+ * The Geometry abstract class serves as the base class for all geometric shapes.
+ * It inherits the ability to find intersections from Intersectable.
+ * * @author Maor
  */
-public abstract class Geometry {
+public abstract class Geometry extends Intersectable {
 
     /**
-     * Calculates the normal vector to the geometric body at a specific point.
+     * Calculates the normal vector to the geometry at a given point.
      *
-     * @param point the point on the surface of the body
-     * @return the normal vector (unit vector perpendicular to the surface)
+     * @param point the point on the geometry's surface
+     * @return the normal vector at the given point
      */
     public abstract Vector getNormal(Point point);
+
+
 }

@@ -1,7 +1,9 @@
 package geometries.impl;
 
 import geometries.api.Geometry;
+import java.util.List;
 import primitives.Point;
+import primitives.Ray;
 import primitives.Vector;
 
 /**
@@ -57,5 +59,43 @@ public class Plane extends Geometry {
     @Override
     public Vector getNormal(Point point) {
         return _normal;
+    }
+
+
+    @Override
+    public List<Point> findIntersections(Ray ray) {
+        Point p0 = ray.origin();
+        Vector v = ray.direction();
+
+        // If the ray starts exactly at the plane's reference point,
+        // trying to subtract them will throw a zero-vector exception.
+        // Since t would be 0 anyway (and we only want t > 0), we return null.
+        if (this._point.equals(p0)) {
+            return null;
+        }
+
+        // The denominator: dot product of plane's normal and ray's direction
+        double nv = this._normal.dotProduct(v);
+
+        // BVA: If the denominator is 0, the ray is completely parallel to the plane [cite: 48-49].
+        // It will either never hit it, or it is inside the plane. Either way, return null.
+        if (primitives.Util.isZero(nv)) {
+            return null;
+        }
+
+        // The numerator: dot product of plane's normal and the vector from P0 to Q
+        Vector q0MinusP0 = this._point.subtract(p0);
+        double nQMinusP0 = this._normal.dotProduct(q0MinusP0);
+
+        // Calculate the distance 't' [cite: 50]
+        double t = primitives.Util.alignZero(nQMinusP0 / nv);
+
+        // EP & BVA: We only return the point if it is strictly in front of the camera (t > 0) [cite: 51-54]
+        if (t <= 0) {
+            return null;
+        }
+
+        // Return the calculated intersection point as an immutable list [cite: 52]
+        return List.of(ray.getPoint(t));
     }
 }

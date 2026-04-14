@@ -13,7 +13,7 @@ public abstract class RadialGeometry extends Geometry {
     /**
      * The radius of the radial geometry
      */
-    protected final double radius;
+    protected final double _radius;
 
     /**
      * The squared radius of the radial geometry.
@@ -28,7 +28,7 @@ public abstract class RadialGeometry extends Geometry {
      * @param radius the radius of the geometry
      */
     public RadialGeometry(double radius) {
-        this.radius = radius;
+        this._radius = radius;
         this._radiusSquared = radius * radius;
     }
 }

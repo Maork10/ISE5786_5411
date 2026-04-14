@@ -1,5 +1,6 @@
 package geometries.impl;
 
+import java.util.List;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Util;
@@ -59,5 +60,12 @@ public class Tube extends RadialGeometry {
 
         // The normal is the vector from the exact center to the point, normalized
         return point.subtract(center).normalize();
+    }
+
+
+    @Override
+    public List<Point> findIntersections(Ray ray) {
+        // Stage 3: To be implemented after writing tests
+        return null;
     }
 }

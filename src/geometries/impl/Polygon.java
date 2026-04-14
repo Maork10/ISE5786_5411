@@ -3,6 +3,7 @@ package geometries.impl;
 import geometries.api.Geometry;
 import java.util.List;
 import primitives.Point;
+import primitives.Ray;
 import primitives.Vector;
 import static primitives.Util.isZero;
 
@@ -84,5 +85,62 @@ public class Polygon extends Geometry {
     @Override
     public Vector getNormal(Point point) {
         return _plane.getNormal(point);
+    }
+
+
+    @Override
+    public List<Point> findIntersections(Ray ray) {
+        // Step 1: Intersect with the infinite plane the polygon rests on
+        List<Point> planeIntersections = _plane.findIntersections(ray);
+
+        // If the ray misses the plane entirely, or starts exactly on it, return null
+        if (planeIntersections == null) {
+            return null;
+        }
+
+        Point p0 = ray.origin();
+        Vector v = ray.direction();
+
+        int size = _vertices.size();
+        boolean isPositive = false;
+        boolean isNegative = false;
+
+        // Step 2: The Inside/Outside Boundary Check
+        for (int i = 0; i < size; i++) {
+            // Get the current vertex and the next vertex to form an edge
+            Point p1 = _vertices.get(i);
+            Point p2 = _vertices.get((i + 1) % size);
+
+            // Create vectors from the ray's origin to the two vertices of the edge
+            Vector v1 = p1.subtract(p0);
+            Vector v2 = p2.subtract(p0);
+
+            // Calculate the normal of the triangular face formed by P0, p1, and p2
+            Vector n = v1.crossProduct(v2).normalize();
+
+            // Check the sign of the dot product between the ray's direction and the normal
+            double vn = primitives.Util.alignZero(v.dotProduct(n));
+
+            // BVA: If vn is exactly 0, the ray hit exactly on an edge or vertex.
+            // We treat boundaries as a miss (return null) [cite: 380-384].
+            if (vn == 0) {
+                return null;
+            }
+
+            // Record the sign
+            if (vn > 0) {
+                isPositive = true;
+            } else {
+                isNegative = true;
+            }
+
+            // EP: If we have seen both positive and negative signs, the ray is outside the polygon [cite: 368-370]
+            if (isPositive && isNegative) {
+                return null;
+            }
+        }
+
+        // EP: If we looped through all edges and all signs were the same, the point is strictly inside! [cite: 368]
+        return planeIntersections;
     }
 }
