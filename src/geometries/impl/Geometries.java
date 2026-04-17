@@ -48,16 +48,16 @@ public class Geometries extends Intersectable {
         List<Point> result = null;
 
         // Iterate through all geometries using delegation
-        for (Intersectable item : geometries) {
-            List<Point> itemIntersections = item.findIntersections(ray);
+        for (Intersectable geometry : geometries) {
+            List<Point> intersections = geometry.findIntersections(ray);
 
-            if (itemIntersections != null) {
+            if (intersections != null) {
                 // Lazy initialization: create the list object only when the first intersection is found
                 if (result == null) {
                     result = new LinkedList<>();
                 }
                 // Add all found points to the master list
-                result.addAll(itemIntersections);
+                result.addAll(intersections);
             }
         }
 

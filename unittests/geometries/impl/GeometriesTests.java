@@ -22,11 +22,14 @@ class GeometriesTests {
         // Create the shapes for our testing environment
         Plane plane = new Plane(new Point(0, 0, 0), new Vector(0, 0, 1));
         Sphere sphere = new Sphere(new Point(0, 0, 2), 1d); // Sphere covers Z from 1 to 3
-        Triangle triangle = new Triangle(new Point(1, -1, 4), new Point(-1, -1, 4), new Point(0, 1, 4));
+        Triangle triangle = new Triangle(
+                new Point(1, -1, 4),
+                new Point(-1, -1, 4),
+                new Point(0, 1, 4)
+        );
 
         // Create the composite collection and an empty collection for BVA
         Geometries geometries = new Geometries(plane, sphere, triangle);
-        Geometries emptyGeometries = new Geometries();
 
         String errorMessage = "ERROR: Wrong number of intersection points collected";
 
@@ -35,7 +38,8 @@ class GeometriesTests {
         // TC01: Some geometries are intersected (EP) [cite: 74]
         // Ray starts at Z = 0.5 pointing UP. It starts *after* the plane (misses it),
         // but hits the sphere (2 points) and the triangle (1 point). Total: 3 points.
-        List<Point> result01 = geometries.findIntersections(new Ray(new Point(0, 0, 0.5), new Vector(0, 0, 1)));
+        List<Point> result01 = geometries.findIntersections(
+                new Ray(new Point(0, 0, 0.5), new Vector(0, 0, 1)));
         assertNotNull(result01, errorMessage);
         assertEquals(3, result01.size(), errorMessage);
 
@@ -43,7 +47,7 @@ class GeometriesTests {
 
         // TC11: Empty collection of geometries (BVA)
         // A ray shot into an empty list should return null
-        assertNull(emptyGeometries.findIntersections(new Ray(new Point(0, 0, -1), new Vector(0, 0, 1))), errorMessage);
+        assertNull(new Geometries().findIntersections(new Ray(new Point(0, 0, -1), new Vector(0, 0, 1))), errorMessage);
 
         // TC12: No geometries are intersected (BVA) [cite: 75]
         // Ray starts below the plane and points DOWN, away from everything.
