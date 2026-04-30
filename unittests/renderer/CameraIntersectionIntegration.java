@@ -18,17 +18,16 @@ class CameraIntersectionIntegrationTests {
     /**
      * Helper method to count intersections between a camera's rays and a geometry.
      *
+     * @param expected the expected number of total intersections
      * @param camera   the camera generating the rays
      * @param geometry the geometry to test intersections with
-     * @param expected the expected number of total intersections
+     * @param nX
+     * @param nY
      * @param testName the name of the test (for assertion messages)
      */
-    private void assertIntersectionsCount(Camera camera, Intersectable geometry, int expected, String testName) {
+    private void assertCountIntersections(int expected, Camera camera, Intersectable geometry, int nX, int nY, String testName) {
         int count = 0;
 
-        // The integration tests are performed on a 3x3 view plane resolution
-        int nX = 3;
-        int nY = 3;
 
         // Loop through all pixels in the 3x3 grid
         for (int i = 0; i < nY; ++i) {
@@ -86,19 +85,23 @@ class CameraIntersectionIntegrationTests {
     @Test
     void testCameraRaySphereIntegration() {
         // TC01: Small Sphere. Only the center ray intersects the sphere (2 points).
-        assertIntersectionsCount(camera1, new Sphere(new Point(0, 0, -3), 1), 2, "Sphere TC01");
+        assertCountIntersections(2,
+                camera1, new Sphere(new Point(0, 0, -3), 1),
+                3, 3,
+                "Sphere TC01: Small Sphere"
+        );
 
         // TC02: Large Sphere. All 9 rays intersect the sphere twice (18 points).
-        assertIntersectionsCount(camera2, new Sphere(new Point(0, 0, -2.5), 2.5), 18, "Sphere TC02");
+        assertCountIntersections(18, camera2, new Sphere(new Point(0, 0, -2.5), 2.5), 3, 3, "Sphere TC02");
 
         // TC03: Medium Sphere. Some rays miss the corners. 5 rays hit twice (10 points).
-        assertIntersectionsCount(camera2, new Sphere(new Point(0, 0, -2), 2), 10, "Sphere TC03");
+        assertCountIntersections(10, camera2, new Sphere(new Point(0, 0, -2), 2), 3, 3, "Sphere TC03");
 
         // TC04: Camera inside the Sphere. All 9 rays hit the sphere only once from the inside (9 points).
-        assertIntersectionsCount(camera2, new Sphere(new Point(0, 0, -1), 4), 9, "Sphere TC04");
+        assertCountIntersections(9, camera2, new Sphere(new Point(0, 0, -1), 4), 3, 3, "Sphere TC04");
 
         // TC05: Sphere behind the Camera. No rays intersect the sphere (0 points).
-        assertIntersectionsCount(camera1, new Sphere(new Point(0, 0, 1), 0.5), 0, "Sphere TC05");
+        assertCountIntersections(0, camera1, new Sphere(new Point(0, 0, 1), 0.5), 3, 3, "Sphere TC05");
     }
 
     /**
@@ -107,13 +110,13 @@ class CameraIntersectionIntegrationTests {
     @Test
     void testCameraRayPlaneIntegration() {
         // TC01: Plane is completely parallel to the View Plane. All 9 rays intersect.
-        assertIntersectionsCount(camera1, new Plane(new Point(0, 0, -5), new Vector(0, 0, 1)), 9, "Plane TC01");
+        assertCountIntersections(9, camera1, new Plane(new Point(0, 0, -5), new Vector(0, 0, 1)), 3, 3, "Plane TC01");
 
         // TC02: Plane is slightly angled. All 9 rays still intersect it.
-        assertIntersectionsCount(camera1, new Plane(new Point(0, 0, -5), new Vector(0, 1, 2)), 9, "Plane TC02");
+        assertCountIntersections(9, camera1, new Plane(new Point(0, 0, -5), new Vector(0, 1, 2)), 3, 3, "Plane TC02");
 
         // TC03: Plane is angled steeply. The bottom row of rays is parallel to the plane or diverges, so only 6 rays hit.
-        assertIntersectionsCount(camera1, new Plane(new Point(0, 0, -5), new Vector(0, 1, 1)), 6, "Plane TC03");
+        assertCountIntersections(6, camera1, new Plane(new Point(0, 0, -5), new Vector(0, 1, 1)), 3, 3, "Plane TC03");
     }
 
     /**
@@ -122,15 +125,15 @@ class CameraIntersectionIntegrationTests {
     @Test
     void testCameraRayTriangleIntegration() {
         // TC01: Small triangle exactly in the middle. Only the center ray intersects.
-        assertIntersectionsCount(camera1, new Triangle(
+        assertCountIntersections(1, camera1, new Triangle(
                 new Point(0, 1, -2),
                 new Point(1, -1, -2),
-                new Point(-1, -1, -2)), 1, "Triangle TC01");
+                new Point(-1, -1, -2)), 3, 3, "Triangle TC01");
 
         // TC02: Tall, thin triangle. The center ray and the top-middle ray intersect it.
-        assertIntersectionsCount(camera1, new Triangle(
+        assertCountIntersections(2, camera1, new Triangle(
                 new Point(0, 20, -2),
                 new Point(1, -1, -2),
-                new Point(-1, -1, -2)), 2, "Triangle TC02");
+                new Point(-1, -1, -2)), 3, 3, "Triangle TC02");
     }
 }

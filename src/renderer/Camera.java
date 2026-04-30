@@ -3,8 +3,8 @@ package renderer;
 import java.util.MissingResourceException;
 import primitives.Point;
 import primitives.Ray;
-import primitives.Util;
 import primitives.Vector;
+import static primitives.Util.isZero;
 
 /**
  * Camera class representing a virtual camera in a 3D scene.
@@ -66,10 +66,10 @@ public class Camera implements Cloneable {
 
         // We only move the point if the offset is not zero.
         // This explicitly prevents the "Vector Zero" IllegalArgumentException
-        if (!Util.isZero(xJ)) {
+        if (!isZero(xJ)) {
             pIJ = pIJ.add(vRight.scale(xJ));
         }
-        if (!Util.isZero(yI)) {
+        if (!isZero(yI)) {
             pIJ = pIJ.add(vUp.scale(yI));
         }
 
