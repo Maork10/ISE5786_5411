@@ -63,7 +63,7 @@ class VectorTests {
     }
 
     /**
-     * Test method for {@link Vector#subtract(Vector)}.
+     * Test method for {@link Vector#subtract(Point)}.
      */
     @Test
     void testSubtract() {
