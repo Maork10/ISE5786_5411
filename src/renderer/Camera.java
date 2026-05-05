@@ -1,10 +1,11 @@
 package renderer;
 
 import java.util.MissingResourceException;
-
+import primitives.Color;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
+import scene.Scene;
 import static primitives.Util.isZero;
 
 /**
@@ -28,9 +29,18 @@ public class Camera implements Cloneable {
     private double _height = 0.0;
     private double _distance = 0.0;
 
-    // Resolution defaults to 1 pixel (a fallback to make debugging easier)
     private int _nX = DEFAULT_RESOLUTION;
     private int _nY = DEFAULT_RESOLUTION;
+
+    // --- Rendering Engine Components ---
+    /**
+     * The image writer responsible for creating the image file
+     */
+    private ImageWriter _imageWriter;
+    /**
+     * The ray tracer responsible for calculating pixel colors
+     */
+    private RayTracerBase _rayTracer;
 
     // --- Helper Fields (Calculated once to optimize performance) ---
     private Point _vpCenter;
@@ -53,6 +63,71 @@ public class Camera implements Cloneable {
         return new Builder();
     }
 
+    // ================= Rendering Methods =================
+
+    /**
+     * Renders the image by casting a ray for every pixel in the view plane.
+     * Loops through all pixels and calculates their color.
+     *
+     * @return this camera instance (for method chaining)
+     */
+    public Camera renderImage() {
+        for (int i = 0; i < _nY; ++i) {
+            for (int j = 0; j < _nX; ++j) {
+                castRay(j, i);
+            }
+        }
+        return this;
+    }
+
+    /**
+     * Helper method to cast a single ray through a specific pixel,
+     * trace it, and write the resulting color to the image.
+     *
+     * @param xIndex the column index of the pixel (X-axis)
+     * @param yIndex the row index of the pixel (Y-axis)
+     */
+    private void castRay(int xIndex, int yIndex) {
+        // 1. Construct the ray through the center of the pixel
+        Ray ray = constructRay(_nX, _nY, xIndex, yIndex);
+
+        // 2. Trace the ray using the RayTracer to get the calculated color
+        Color pixelColor = _rayTracer.traceRay(ray);
+
+        // 3. Write the color to the ImageWriter
+        _imageWriter.writePixel(xIndex, yIndex, pixelColor);
+    }
+
+    /**
+     * Overlays a grid on the rendered image.
+     *
+     * @param interval the size of each grid square in pixels
+     * @param color    the color of the grid lines
+     * @return this camera instance (for method chaining)
+     */
+    public Camera printGrid(int interval, Color color) {
+        for (int i = 0; i < _nY; ++i) {
+            for (int j = 0; j < _nX; ++j) {
+                // If the pixel is on the border of an interval, paint it with the grid color
+                if (i % interval == 0 || j % interval == 0) {
+                    _imageWriter.writePixel(j, i, color);
+                }
+            }
+        }
+        return this;
+    }
+
+    /**
+     * Delegates the final image writing process to the ImageWriter.
+     *
+     * @param fileName the name of the file to save the image as
+     */
+    public void writeToImage(String fileName) {
+        _imageWriter.writeToImage(fileName);
+    }
+
+    // ================= Original Methods =================
+
     /**
      * Constructs a ray passing through the center of a specific pixel on the view plane.
      *
@@ -65,12 +140,9 @@ public class Camera implements Cloneable {
     public Ray constructRay(int nX, int nY, int j, int i) {
         Point pIJ = _vpCenter;
 
-        // Calculate the physical offset from the center of the view plane
         double xJ = (j - (nX - 1) / 2d) * _pixelWidth;
-        double yI = -(i - (nY - 1) / 2d) * _pixelHeight; // Notice the negative sign for the Y-axis inversion
+        double yI = -(i - (nY - 1) / 2d) * _pixelHeight;
 
-        // We only move the point if the offset is not zero.
-        // This explicitly prevents the "Vector Zero" IllegalArgumentException
         if (!isZero(xJ)) {
             pIJ = pIJ.add(_vRight.scale(xJ));
         }
@@ -78,7 +150,6 @@ public class Camera implements Cloneable {
             pIJ = pIJ.add(_vUp.scale(yI));
         }
 
-        // Return a ray starting at the camera (P0) pointing towards the calculated pixel center (pIJ)
         return new Ray(_p0, pIJ.subtract(_p0));
     }
 
@@ -98,22 +169,22 @@ public class Camera implements Cloneable {
         return super.clone();
     }
 
+    // =======================================================================
+    // Builder Class
+    // =======================================================================
+
     /**
      * Builder class for Camera.
-     * Implements the Builder design pattern to construct a Camera object safely.
      */
     public static class Builder {
 
         private final Camera _camera;
-
-        // Temporary Builder fields to hold direction data before validation
         private Point _target = null;
         private Vector _to = null;
         private Vector _up = DEFAULT_UP;
 
         /**
          * Default constructor for the Builder.
-         * Initializes a new empty Camera object.
          */
         public Builder() {
             this._camera = new Camera();
@@ -160,15 +231,36 @@ public class Camera implements Cloneable {
         }
 
         /**
+         * Sets the RayTracer for the camera.
+         *
+         * @param scene the scene to trace
+         * @param type  the type of RayTracer to instantiate
+         * @return this builder
+         */
+        public Builder setRayTracer(Scene scene, RayTracerType type) {
+            if (type == RayTracerType.SIMPLE) {
+                _camera._rayTracer = new SimpleRayTracer(scene);
+            } else {
+                throw new IllegalArgumentException("Unsupported RayTracerType");
+            }
+            return this;
+        }
+
+        /**
          * Finalizes the construction of the Camera.
-         * Calls helper methods in a strict order and returns a cloned Camera object.
          *
          * @return the fully constructed Camera
          */
         public Camera build() {
-            checkResolution();
+            checkResolution(); // Automatically initializes ImageWriter
             checkLocationAndDirection();
             checkViewPlane();
+
+            // Default safe initialization if no ray tracer was provided
+            if (_camera._rayTracer == null) {
+                setRayTracer(new Scene("test"), RayTracerType.SIMPLE);
+            }
+
             try {
                 return (Camera) _camera.clone();
             } catch (CloneNotSupportedException e) {
@@ -179,22 +271,19 @@ public class Camera implements Cloneable {
         // ================= Private Helper Methods =================
 
         /**
-         * Checks that the resolution values are strictly positive.
+         * Checks resolution values and instantiates the ImageWriter.
          */
         private void checkResolution() {
             if (_camera._nX <= 0 || _camera._nY <= 0) {
                 throw new IllegalArgumentException("Resolution must be strictly positive");
             }
+            // Initialize the ImageWriter based on the checked resolution[cite: 4]
+            _camera._imageWriter = new ImageWriter(_camera._nX, _camera._nY);
         }
 
-        /**
-         * Validates the presence of location and direction data.
-         * Calculates missing direction vectors, normalizes them, and ensures orthogonality.
-         */
         private void checkLocationAndDirection() {
             final String className = "Camera";
 
-            // 1. Check presence
             if (_camera._p0 == null) {
                 throw new MissingResourceException("Missing camera location", className, "p0");
             }
@@ -205,7 +294,6 @@ public class Camera implements Cloneable {
                 throw new MissingResourceException("Missing camera general up vector", className, "up");
             }
 
-            // 2. Calculate and Normalize vTo
             if (this._to == null) {
                 if (_camera._p0.equals(this._target)) {
                     throw new IllegalArgumentException("Camera location and target cannot be exactly the same point");
@@ -215,28 +303,19 @@ public class Camera implements Cloneable {
                 _camera._vTo = this._to.normalize();
             }
 
-            // 3. Calculate vRight and strictly orthogonal vUp
             try {
                 _camera._vRight = _camera._vTo.crossProduct(this._up).normalize();
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("Camera 'to' and 'up' direction vectors cannot be parallel");
             }
 
-            // Re-calculate the actual vUp to guarantee it is strictly 90 degrees to both vTo and vRight
             _camera._vUp = _camera._vRight.crossProduct(_camera._vTo).normalize();
         }
 
-        /**
-         * Validates the View Plane dimensions and distance.
-         * Calculates the helper fields (center point, pixel width, pixel height).
-         */
         private void checkViewPlane() {
-            // 1. Check bounds
             if (_camera._width <= 0 || _camera._height <= 0 || _camera._distance <= 0) {
                 throw new IllegalArgumentException("View plane size and distance must be strictly positive");
             }
-
-            // 2. Calculate Helper Fields for Performance
             _camera._vpCenter = _camera._p0.add(_camera._vTo.scale(_camera._distance));
             _camera._pixelWidth = _camera._width / _camera._nX;
             _camera._pixelHeight = _camera._height / _camera._nY;

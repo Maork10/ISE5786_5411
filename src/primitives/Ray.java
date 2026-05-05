@@ -1,5 +1,6 @@
 package primitives;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -66,6 +67,33 @@ public class Ray {
             // adding a zero vector just results in the original point.
             return _origin;
         }
+    }
+
+    /**
+     * Finds the closest point to the head of the ray from a given list of points.
+     *
+     * @param points a list of intersection points
+     * @return the closest point to the ray's origin, or null if the list is null/empty
+     */
+    public Point findClosestPoint(List<Point> points) {
+        if (points == null || points.isEmpty()) {
+            return null;
+        }
+
+        Point closestPoint = null;
+        // Initialize with infinity as instructed to avoid double access to the first element
+        double minDistance = Double.POSITIVE_INFINITY;
+
+        for (Point point : points) {
+            // Using distanceSquared instead of distance for performance optimization
+            double distance = point.distanceSquared(this._origin);
+            if (distance < minDistance) {
+                minDistance = distance;
+                closestPoint = point;
+            }
+        }
+
+        return closestPoint;
     }
 
 
