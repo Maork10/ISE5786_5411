@@ -1,5 +1,6 @@
 package parsing;
 
+import geometries.api.Geometry;
 import geometries.impl.Geometries;
 import geometries.impl.Sphere;
 import geometries.impl.Triangle;
@@ -12,6 +13,8 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import primitives.Color;
+import primitives.Double3;
+import primitives.Material;
 import primitives.Point;
 import scene.Scene;
 
@@ -37,6 +40,9 @@ public class XmlSceneParser {
     private static final String ATTR_P0 = "p0";
     private static final String ATTR_P1 = "p1";
     private static final String ATTR_P2 = "p2";
+
+    private static final String ATTR_EMISSION = "emission";
+    private static final String ATTR_KA = "kA";
 
     /**
      * Parses an XML file and builds a Scene object.
@@ -71,8 +77,16 @@ public class XmlSceneParser {
             if (ambientNodes.getLength() > 0) {
                 Element ambientElement = (Element) ambientNodes.item(0);
                 String ambientColorStr = ambientElement.getAttribute(ATTR_COLOR);
+
                 if (!ambientColorStr.isEmpty()) {
-                    scene.setAmbientLight(new AmbientLight(parseColor(ambientColorStr)));
+                    Color ambientColor = parseColor(ambientColorStr);
+                    String kAStr = ambientElement.getAttribute(ATTR_KA);
+                    if (!kAStr.isEmpty()) {
+                        scene.setAmbientLight(new AmbientLight(ambientColor));
+                    } else {
+                        scene.setAmbientLight(new AmbientLight(ambientColor));
+                        
+                    }
                 }
             }
 
@@ -108,19 +122,37 @@ public class XmlSceneParser {
                 Element shapeElement = (Element) node;
                 String shapeName = shapeElement.getNodeName();
 
+                Geometry geometry = null;
+
                 switch (shapeName) {
                     case TAG_SPHERE:
                         Point center = parsePoint(shapeElement.getAttribute(ATTR_CENTER));
                         double radius = Double.parseDouble(shapeElement.getAttribute(ATTR_RADIUS));
-                        geometries.add(new Sphere(center, radius));
+                        geometry = new Sphere(center, radius);
                         break;
 
                     case TAG_TRIANGLE:
                         Point p0 = parsePoint(shapeElement.getAttribute(ATTR_P0));
                         Point p1 = parsePoint(shapeElement.getAttribute(ATTR_P1));
                         Point p2 = parsePoint(shapeElement.getAttribute(ATTR_P2));
-                        geometries.add(new Triangle(p0, p1, p2));
+                        geometry = new Triangle(p0, p1, p2);
                         break;
+                }
+
+                if (geometry != null) {
+
+                    String emissionStr = shapeElement.getAttribute(ATTR_EMISSION);
+                    if (!emissionStr.isEmpty()) {
+                        geometry.setEmission(parseColor(emissionStr));
+                    }
+
+
+                    String kAStr = shapeElement.getAttribute(ATTR_KA);
+                    if (!kAStr.isEmpty()) {
+                        geometry.setMaterial(new Material().setKa(parseDouble3(kAStr)));
+                    }
+
+                    geometries.add(geometry);
                 }
             }
         }
@@ -155,5 +187,26 @@ public class XmlSceneParser {
                 Double.parseDouble(parts[1]),
                 Double.parseDouble(parts[2])
         );
+    }
+
+    /**
+     * Helper method to convert a space-separated string into a Double3 object.
+     * Supports both single values (e.g., "0.4") and triplets (e.g., "0 0.8 0").
+     *
+     * @param double3Str string format "X" or "X Y Z"
+     * @return the parsed Double3
+     */
+    private static Double3 parseDouble3(String double3Str) {
+        String[] parts = double3Str.trim().split("\\s+");
+        if (parts.length == 1) {
+            return new Double3(Double.parseDouble(parts[0]));
+        } else {
+
+            return new Double3(
+                    Double.parseDouble(parts[0]),
+                    Double.parseDouble(parts[1]),
+                    Double.parseDouble(parts[2])
+            );
+        }
     }
 }

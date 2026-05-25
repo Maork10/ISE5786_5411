@@ -1,54 +1,60 @@
 package renderer;
 
-import java.util.List;
 import primitives.Color;
-import primitives.Point;
 import primitives.Ray;
 import scene.Scene;
+import static geometries.api.Intersectable.Intersection;
 
 /**
- * A simple implementation of the ray tracer.
- * Currently, it finds the closest intersection of a ray with the scene geometries
- * and returns the ambient light color if an intersection exists, or the background
- * color otherwise.
+ * A simple implementation of the RayTracerBase class.
+ * Traces rays through the scene and calculates the color of the intersected points.
+ * * @author Maor
  */
-class SimpleRayTracer extends RayTracerBase {
+public class SimpleRayTracer extends RayTracerBase {
 
     /**
-     * Constructor that initializes the simple ray tracer with a given scene.
+     * Constructor for SimpleRayTracer.
      *
-     * @param scene the 3D scene to render
+     * @param scene the scene to render
      */
     public SimpleRayTracer(Scene scene) {
         super(scene);
     }
 
+    /**
+     * Traces a ray and calculates the color of the point it hits.
+     * If it hits nothing, returns the scene's background color.
+     *
+     * @param ray the ray to trace
+     * @return the color of the intersected object, or the background color
+     */
     @Override
-    Color traceRay(Ray ray) {
-        // 1. Find all intersections of the ray with the scene geometries
-        List<Point> intersections = _scene.geometries.findIntersections(ray);
+    public Color traceRay(Ray ray) {
+        // Step 1: Use the new NVI method calcIntersections instead of findIntersections
+        // Using 'var' for clean code, as the type (List<Intersection>) is obvious from the method signature
+        var intersections = _scene.geometries.calcIntersections(ray);
 
-        // 2. If there are no intersections, return the scene's background color
         if (intersections == null) {
             return _scene.background;
         }
 
-        // 3. Find the closest intersection point to the camera (ray's origin)
-        Point closestPoint = ray.findClosestPoint(intersections);
+        // Step 2: Use the new findClosestIntersection method on the Ray
+        Intersection closestIntersection = ray.findClosestIntersection(intersections);
 
-        // 4. Calculate and return the color at that closest point
-        return calcColor(closestPoint);
+        // Step 3: Pass the full Intersection object to calcColor
+        return calcColor(closestIntersection);
     }
 
     /**
-     * Calculates the color of the scene at a specific intersection point.
-     * Currently, it only returns the ambient light's intensity.
+     * Calculates the color of a given intersection.
+     * Color = AmbientLight * kA + Emission.
      *
-     * @param point the intersection point
-     * @return the calculated color (ambient light intensity)
+     * @param intersection the intersection point and its associated geometry
+     * @return the calculated color
      */
-    private Color calcColor(Point point) {
-        // In this stage, the color calculation is based solely on the ambient light
-        return _scene.ambientLight.getIntensity();
+    private Color calcColor(Intersection intersection) {
+        return _scene.ambientLight.getIntensity()
+                .scale(intersection.material.kA) //
+                .add(intersection.geometry.getEmission()); //
     }
 }

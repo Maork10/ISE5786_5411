@@ -89,8 +89,9 @@ public class Polygon extends Geometry {
 
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
         // Step 1: Intersect with the infinite plane the polygon rests on
+        // As per instructions, flat geometries invoke findIntersections of the contained plane
         List<Point> planeIntersections = _plane.findIntersections(ray);
 
         // If the ray misses the plane entirely, or starts exactly on it, return null
@@ -122,7 +123,7 @@ public class Polygon extends Geometry {
             double vn = primitives.Util.alignZero(v.dotProduct(n));
 
             // BVA: If vn is exactly 0, the ray hit exactly on an edge or vertex.
-            // We treat boundaries as a miss (return null) [cite: 380-384].
+            // We treat boundaries as a miss (return null)
             if (vn == 0) {
                 return null;
             }
@@ -134,13 +135,15 @@ public class Polygon extends Geometry {
                 isNegative = true;
             }
 
-            // EP: If we have seen both positive and negative signs, the ray is outside the polygon [cite: 368-370]
+            // EP: If we have seen both positive and negative signs, the ray is outside the polygon
             if (isPositive && isNegative) {
                 return null;
             }
         }
 
-        // EP: If we looped through all edges and all signs were the same, the point is strictly inside! [cite: 368]
-        return planeIntersections;
+        // EP: If we looped through all edges and all signs were the same, the point is strictly inside!
+        // CRITICAL: Use 'this' (the Polygon), NOT the plane, to create the Intersection!
+        Point point = planeIntersections.getFirst();
+        return List.of(new Intersection(this, point));
     }
 }

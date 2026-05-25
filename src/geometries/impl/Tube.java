@@ -64,7 +64,7 @@ public class Tube extends RadialGeometry {
 
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
         // Stage 3: To be implemented after writing tests
         return null;
     }

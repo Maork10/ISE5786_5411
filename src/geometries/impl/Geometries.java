@@ -4,7 +4,6 @@ import geometries.api.Intersectable;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
-import primitives.Point;
 import primitives.Ray;
 
 /**
@@ -17,7 +16,7 @@ public class Geometries extends Intersectable {
      * The collection of geometries.
      * Initialized at definition according to requirements[cite: 68].
      */
-    private final List<Intersectable> geometries = new LinkedList<>();
+    private final List<Intersectable> _geometries = new LinkedList<>();
 
     /**
      * Default constructor creating an empty collection.
@@ -40,28 +39,24 @@ public class Geometries extends Intersectable {
      * * @param geometries variable amount of geometries to add
      */
     public void add(Intersectable... geometries) {
-        Collections.addAll(this.geometries, geometries);
+        Collections.addAll(this._geometries, geometries);
     }
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
-        List<Point> result = null;
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+        List<Intersection> result = null;
 
-        // Iterate through all geometries using delegation
-        for (Intersectable geometry : geometries) {
-            List<Point> intersections = geometry.findIntersections(ray);
+        for (Intersectable geometry : _geometries) {
+            List<Intersection> geoIntersections = geometry.calcIntersections(ray);
 
-            if (intersections != null) {
-                // Lazy initialization: create the list object only when the first intersection is found
+            if (geoIntersections != null) {
                 if (result == null) {
-                    result = new LinkedList<>();
+                    result = new java.util.LinkedList<>(geoIntersections);
+                } else {
+                    result.addAll(geoIntersections);
                 }
-                // Add all found points to the master list
-                result.addAll(intersections);
             }
         }
-
-        // Return null if no intersections were found (not an empty list)
         return result;
     }
 }

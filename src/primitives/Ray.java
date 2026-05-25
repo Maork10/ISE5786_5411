@@ -1,5 +1,6 @@
 package primitives;
 
+import geometries.api.Intersectable;
 import java.util.List;
 import java.util.Objects;
 
@@ -70,30 +71,45 @@ public class Ray {
     }
 
     /**
-     * Finds the closest point to the head of the ray from a given list of points.
+     * Finds the closest point to the start of the ray among a list of points.
+     * Backward compatibility method that delegates to findClosestIntersection (DRY).
      *
-     * @param points a list of intersection points
-     * @return the closest point to the ray's origin, or null if the list is null/empty
+     * @param points a list of points to search through
+     * @return the closest point to the ray's origin, or null if the list is empty/null
      */
     public Point findClosestPoint(List<Point> points) {
-        if (points == null || points.isEmpty()) {
+        return points == null ? null
+                : findClosestIntersection(
+                points.stream()
+                        .map(point -> new Intersectable.Intersection(null, point))
+                        .toList()
+        ).point;
+    }
+
+
+    /**
+     * Finds the closest intersection to the start of the ray among a list of intersections.
+     *
+     * @param intersections a list of intersections to search through
+     * @return the closest Intersection to the ray's origin, or null if the list is empty/null
+     */
+    public Intersectable.Intersection findClosestIntersection(List<Intersectable.Intersection> intersections) {
+        if (intersections == null || intersections.isEmpty()) {
             return null;
         }
 
-        Point closestPoint = null;
-        // Initialize with infinity as instructed to avoid double access to the first element
+        Intersectable.Intersection closest = null;
         double minDistance = Double.POSITIVE_INFINITY;
 
-        for (Point point : points) {
-            // Using distanceSquared instead of distance for performance optimization
-            double distance = point.distanceSquared(this._origin);
+        for (Intersectable.Intersection intersection : intersections) {
+            double distance = _origin.distanceSquared(intersection.point);
             if (distance < minDistance) {
                 minDistance = distance;
-                closestPoint = point;
+                closest = intersection;
             }
         }
 
-        return closestPoint;
+        return closest;
     }
 
 

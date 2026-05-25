@@ -88,13 +88,8 @@ public class Camera implements Cloneable {
      * @param yIndex the row index of the pixel (Y-axis)
      */
     private void castRay(int xIndex, int yIndex) {
-        // 1. Construct the ray through the center of the pixel
         Ray ray = constructRay(_nX, _nY, xIndex, yIndex);
-
-        // 2. Trace the ray using the RayTracer to get the calculated color
         Color pixelColor = _rayTracer.traceRay(ray);
-
-        // 3. Write the color to the ImageWriter
         _imageWriter.writePixel(xIndex, yIndex, pixelColor);
     }
 

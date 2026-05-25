@@ -44,7 +44,7 @@ public class Sphere extends RadialGeometry {
 
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
         Point p0 = ray.origin();
         Vector v = ray.direction();
 
@@ -53,7 +53,7 @@ public class Sphere extends RadialGeometry {
 
         // BVA: If the ray starts exactly at the center of the sphere
         if (o.equals(p0)) {
-            return List.of(ray.getPoint(r));
+            return List.of(new Intersection(this, ray.getPoint(r)));
         }
 
         // Vector from ray origin to sphere center
@@ -80,13 +80,13 @@ public class Sphere extends RadialGeometry {
         // EP & BVA: We only return points that are strictly in front of the camera (t > 0)
         if (t1 > 0 && t2 > 0) {
             // t1 is always smaller than t2, so returning them in this order guarantees they are sorted by distance
-            return List.of(ray.getPoint(t1), ray.getPoint(t2));
+            return List.of(new Intersection(this, ray.getPoint(t1)), new Intersection(this, ray.getPoint(t2)));
         }
         if (t1 > 0) {
-            return List.of(ray.getPoint(t1));
+            return List.of(new Intersection(this, ray.getPoint(t1)));
         }
         if (t2 > 0) {
-            return List.of(ray.getPoint(t2));
+            return List.of(new Intersection(this, ray.getPoint(t2)));
         }
 
         // If both t1 and t2 are <= 0, the sphere is completely behind the camera

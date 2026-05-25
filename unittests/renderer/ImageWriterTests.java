@@ -1,5 +1,7 @@
 package renderer;
 
+import static java.awt.Color.RED;
+
 import org.junit.jupiter.api.Test;
 import primitives.Color;
 
@@ -27,7 +29,7 @@ class ImageWriterTests {
     /**
      * The color of the grid lines (e.g., Red)
      */
-    private static final Color GRID_COLOR = new Color(255, 0, 0);
+    private static final Color GRID_COLOR = new Color(RED);//new Color(255, 0, 0);
 
     /**
      * The background color of the image (e.g., Yellow)
