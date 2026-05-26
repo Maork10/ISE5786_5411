@@ -1,11 +1,10 @@
 package renderer;
 
-import java.util.List;
-
 import geometries.api.Intersectable;
 import geometries.impl.Plane;
 import geometries.impl.Sphere;
 import geometries.impl.Triangle;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import primitives.Point;
 import primitives.Vector;

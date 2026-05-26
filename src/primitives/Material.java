@@ -12,6 +12,21 @@ public class Material {
      */
     public Double3 kA = Double3.ONE;
 
+
+    /**
+     * Diffuse attenuation factor
+     */
+    public Double3 kD = Double3.ZERO;
+    /**
+     * Specular attenuation factor
+     */
+    public Double3 kS = Double3.ZERO;
+    /**
+     * Shininess factor (power/exponent for specular reflection)
+     */
+    public int nShininess = 0;
+
+
     /**
      * Default constructor to satisfy JavaDoc generator.
      */
@@ -38,5 +53,33 @@ public class Material {
     public Material setKa(double kA) {
         this.kA = new Double3(kA);
         return this; // [cite: 437]
+    }
+
+    // --- Chaining Setters for kD ---
+    public Material setKD(Double3 kD) {
+        this.kD = kD;
+        return this;
+    }
+
+    public Material setKD(double kD) {
+        this.kD = new Double3(kD);
+        return this;
+    }
+
+    // --- Chaining Setters for kS ---
+    public Material setKS(Double3 kS) {
+        this.kS = kS;
+        return this;
+    }
+
+    public Material setKS(double kS) {
+        this.kS = new Double3(kS);
+        return this;
+    }
+
+    // --- Chaining Setter for nShininess ---
+    public Material setShininess(int nShininess) {
+        this.nShininess = nShininess;
+        return this;
     }
 }

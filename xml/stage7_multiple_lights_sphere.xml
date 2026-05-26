@@ -1,0 +1,13 @@
+<scene background-color="0 0 0">
+    <lights>
+        <directional-light color="80 0 0" direction="1 0 0"/>
+
+        <point-light color="400 200 0" position="50 50 25" kC="1" kL="0.001" kQ="0.0002"/>
+
+        <spot-light color="0 400 400" position="-50 -50 50" direction="1 1 -2" kC="1" kL="0.0001" kQ="0.00005"/>
+    </lights>
+
+    <geometries>
+        <sphere center="0 0 -50" radius="50" emission="0 0 127" kD="0.5" kS="0.5" shininess="301"/>
+    </geometries>
+</scene>

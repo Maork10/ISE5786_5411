@@ -1,9 +1,11 @@
-package renderer;
+package renderer.stage6;
 
 import org.junit.jupiter.api.Test;
 import parsing.XmlSceneParser;
 import primitives.Point;
 import primitives.Vector;
+import renderer.Camera;
+import renderer.RayTracerType;
 import scene.Scene;
 
 // tests form xml parser stage 6

@@ -1,41 +1,51 @@
 package lighting;
 
 import primitives.Color;
+import primitives.Double3;
 
 /**
- * Represents ambient lighting in a 3D scene.
- * Ambient light represents a fixed-intensity and fixed-color light source
- * that affects all objects in the scene equally.
- * This class is strictly immutable.
+ * AmbientLight class represents the ambient light in the scene.
+ * It inherits from the abstract Light class.
  */
-public class AmbientLight {
+public class AmbientLight extends Light {
 
-    /**
-     * Constant representing no ambient light (pitch black).
-     * Used as a safe default to prevent NullPointerExceptions.
-     */
+
     public static final AmbientLight NONE = new AmbientLight(Color.BLACK);
 
     /**
-     * The intensity (color) of the ambient light
+     * Default constructor, initializing the ambient light to black (no light).
      */
-    private final Color _intensity;
-
-    /**
-     * Constructor to initialize the ambient light with a specific color intensity.
-     *
-     * @param intensity the color intensity of the ambient light
-     */
-    public AmbientLight(Color intensity) {
-        this._intensity = intensity;
+    public AmbientLight() {
+        super(Color.BLACK);
     }
 
     /**
-     * Getter for the ambient light intensity.
+     * Single parameter constructor for BACKWARD COMPATIBILITY.
+     * Keeps old tests working where only a Color was passed.
      *
-     * @return the color intensity
+     * @param iA the color intensity (assumes attenuation kA is 1.0)
      */
-    public Color getIntensity() {
-        return _intensity;
+    public AmbientLight(Color iA) {
+        super(iA);
+    }
+
+    /**
+     * Constructor that scales the primary intensity by an attenuation coefficient (Double3).
+     *
+     * @param iA the original color intensity
+     * @param kA the attenuation factor
+     */
+    public AmbientLight(Color iA, Double3 kA) {
+        super(iA.scale(kA));
+    }
+
+    /**
+     * Constructor that scales the primary intensity by an attenuation coefficient (double).
+     *
+     * @param iA the original color intensity
+     * @param kA the attenuation factor
+     */
+    public AmbientLight(Color iA, double kA) {
+        super(iA.scale(kA));
     }
 }

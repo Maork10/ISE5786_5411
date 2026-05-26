@@ -1,9 +1,11 @@
 package geometries.api;
 
 import java.util.List;
+import lighting.LightSource;
 import primitives.Material;
 import primitives.Point;
 import primitives.Ray;
+import primitives.Vector;
 
 /**
  * Common interface/abstract class for all geometries that intersect with a Ray.
@@ -30,6 +32,35 @@ public abstract class Intersectable {
          * The material of the intersected geometry
          */
         public final Material material; //
+
+
+        // --- Cache fields for Phong reflection model ---
+
+        /**
+         * The normal vector at the intersection point
+         */
+        public Vector normal;
+        /**
+         * The direction vector of the intersecting ray (from the camera)
+         */
+        public Vector v;
+        /**
+         * The dot product of v and normal
+         */
+        public double vn;
+
+        /**
+         * The current light source being processed
+         */
+        public LightSource light;
+        /**
+         * The direction vector from the light source to the intersection point
+         */
+        public Vector l;
+        /**
+         * The dot product of l and normal
+         */
+        public double ln;
 
         public Intersection(Geometry geometry, Point point) {
             this.geometry = geometry;

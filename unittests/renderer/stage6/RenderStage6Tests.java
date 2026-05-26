@@ -1,4 +1,4 @@
-package renderer;
+package renderer.stage6;
 
 import static java.awt.Color.*;
 
@@ -7,6 +7,8 @@ import geometries.impl.Triangle;
 import lighting.AmbientLight;
 import org.junit.jupiter.api.Test;
 import primitives.*;
+import renderer.Camera;
+import renderer.RayTracerType;
 import scene.Scene;
 
 /**

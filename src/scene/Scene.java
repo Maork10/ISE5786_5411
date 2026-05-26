@@ -1,7 +1,9 @@
 package scene;
 
 import geometries.impl.Geometries;
+import java.util.List;
 import lighting.AmbientLight;
+import lighting.LightSource;
 import primitives.Color;
 
 /**
@@ -31,6 +33,12 @@ public class Scene {
      * The collection of 3D geometries present in the scene. Defaults to an empty collection.
      */
     public Geometries geometries = new Geometries();
+
+    /**
+     * List of external light sources in the scene
+     */
+    public List<LightSource> lights = new java.util.LinkedList<>();
+
 
     /**
      * Constructor initializes the scene with a name.

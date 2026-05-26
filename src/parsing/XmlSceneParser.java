@@ -8,14 +8,14 @@ import java.io.File;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import lighting.AmbientLight;
+import lighting.DirectionalLight;
+import lighting.PointLight;
+import lighting.SpotLight;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
-import primitives.Color;
-import primitives.Double3;
-import primitives.Material;
-import primitives.Point;
+import primitives.*;
 import scene.Scene;
 
 /**
@@ -33,6 +33,12 @@ public class XmlSceneParser {
     private static final String TAG_SPHERE = "sphere";
     private static final String TAG_TRIANGLE = "triangle";
 
+    // --- Stage 7 Tags ---
+    private static final String TAG_LIGHTS = "lights";
+    private static final String TAG_DIRECTIONAL_LIGHT = "directional-light";
+    private static final String TAG_POINT_LIGHT = "point-light";
+    private static final String TAG_SPOT_LIGHT = "spot-light";
+
     private static final String ATTR_BACKGROUND_COLOR = "background-color";
     private static final String ATTR_COLOR = "color";
     private static final String ATTR_CENTER = "center";
@@ -41,8 +47,18 @@ public class XmlSceneParser {
     private static final String ATTR_P1 = "p1";
     private static final String ATTR_P2 = "p2";
 
+    // --- Material and Light Attributes ---
     private static final String ATTR_EMISSION = "emission";
     private static final String ATTR_KA = "kA";
+    private static final String ATTR_KD = "kD";
+    private static final String ATTR_KS = "kS";
+    private static final String ATTR_SHININESS = "shininess";
+
+    private static final String ATTR_DIRECTION = "direction";
+    private static final String ATTR_POSITION = "position";
+    private static final String ATTR_KC = "kC";
+    private static final String ATTR_KL = "kL";
+    private static final String ATTR_KQ = "kQ";
 
     /**
      * Parses an XML file and builds a Scene object.
@@ -77,20 +93,25 @@ public class XmlSceneParser {
             if (ambientNodes.getLength() > 0) {
                 Element ambientElement = (Element) ambientNodes.item(0);
                 String ambientColorStr = ambientElement.getAttribute(ATTR_COLOR);
-
                 if (!ambientColorStr.isEmpty()) {
                     Color ambientColor = parseColor(ambientColorStr);
                     String kAStr = ambientElement.getAttribute(ATTR_KA);
                     if (!kAStr.isEmpty()) {
-                        scene.setAmbientLight(new AmbientLight(ambientColor));
+                        scene.setAmbientLight(new AmbientLight(ambientColor, parseDouble3(kAStr)));
                     } else {
                         scene.setAmbientLight(new AmbientLight(ambientColor));
-                        
                     }
                 }
             }
 
-            // 3. Parse Geometries
+            // 3. Parse External Lights (Stage 7)
+            NodeList lightsNodes = rootElement.getElementsByTagName(TAG_LIGHTS);
+            if (lightsNodes.getLength() > 0) {
+                Element lightsElement = (Element) lightsNodes.item(0);
+                parseLights(lightsElement, scene);
+            }
+
+            // 4. Parse Geometries
             NodeList geometriesNodes = rootElement.getElementsByTagName(TAG_GEOMETRIES);
             if (geometriesNodes.getLength() > 0) {
                 Element geometriesElement = (Element) geometriesNodes.item(0);
@@ -107,6 +128,64 @@ public class XmlSceneParser {
     // ================= Private Helper Methods (DRY Principle) =================
 
     /**
+     * Parses an XML element containing light sources and adds them to the Scene.
+     *
+     * @param lightsElement the XML element containing lights
+     * @param scene         the Scene object to populate
+     */
+    private static void parseLights(Element lightsElement, Scene scene) {
+        NodeList childNodes = lightsElement.getChildNodes();
+
+        for (int i = 0; i < childNodes.getLength(); i++) {
+            Node node = childNodes.item(i);
+            if (node.getNodeType() == Node.ELEMENT_NODE) {
+                Element lightElement = (Element) node;
+                String lightType = lightElement.getNodeName();
+                Color intensity = parseColor(lightElement.getAttribute(ATTR_COLOR));
+
+                switch (lightType) {
+                    case TAG_DIRECTIONAL_LIGHT:
+                        Vector dir = parseVector(lightElement.getAttribute(ATTR_DIRECTION));
+                        scene.lights.add(new DirectionalLight(intensity, dir));
+                        break;
+
+                    case TAG_POINT_LIGHT:
+                        Point pos = parsePoint(lightElement.getAttribute(ATTR_POSITION));
+                        PointLight pointLight = new PointLight(intensity, pos);
+                        setAttenuationFactors(pointLight, lightElement);
+                        scene.lights.add(pointLight);
+                        break;
+
+                    case TAG_SPOT_LIGHT:
+                        Point sPos = parsePoint(lightElement.getAttribute(ATTR_POSITION));
+                        Vector sDir = parseVector(lightElement.getAttribute(ATTR_DIRECTION));
+                        SpotLight spotLight = new SpotLight(intensity, sPos, sDir);
+                        setAttenuationFactors(spotLight, lightElement);
+
+
+                        scene.lights.add(spotLight);
+                        break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Helper method to set attenuation factors for PointLight and SpotLight.
+     */
+    private static void setAttenuationFactors(PointLight light, Element element) {
+        if (!element.getAttribute(ATTR_KC).isEmpty()) {
+            light.setKc(Double.parseDouble(element.getAttribute(ATTR_KC)));
+        }
+        if (!element.getAttribute(ATTR_KL).isEmpty()) {
+            light.setKl(Double.parseDouble(element.getAttribute(ATTR_KL)));
+        }
+        if (!element.getAttribute(ATTR_KQ).isEmpty()) {
+            light.setKq(Double.parseDouble(element.getAttribute(ATTR_KQ)));
+        }
+    }
+
+    /**
      * Parses an XML element containing geometries into a Geometries collection.
      *
      * @param geometriesElement the XML element containing shapes
@@ -121,7 +200,6 @@ public class XmlSceneParser {
             if (node.getNodeType() == Node.ELEMENT_NODE) {
                 Element shapeElement = (Element) node;
                 String shapeName = shapeElement.getNodeName();
-
                 Geometry geometry = null;
 
                 switch (shapeName) {
@@ -140,16 +218,35 @@ public class XmlSceneParser {
                 }
 
                 if (geometry != null) {
-
+                    // Emission
                     String emissionStr = shapeElement.getAttribute(ATTR_EMISSION);
                     if (!emissionStr.isEmpty()) {
                         geometry.setEmission(parseColor(emissionStr));
                     }
 
+                    // Material Settings (Phong Model)
+                    Material material = new Material();
+                    boolean hasMaterialAttrs = false;
 
-                    String kAStr = shapeElement.getAttribute(ATTR_KA);
-                    if (!kAStr.isEmpty()) {
-                        geometry.setMaterial(new Material().setKa(parseDouble3(kAStr)));
+                    if (!shapeElement.getAttribute(ATTR_KA).isEmpty()) {
+                        material.setKa(parseDouble3(shapeElement.getAttribute(ATTR_KA)));
+                        hasMaterialAttrs = true;
+                    }
+                    if (!shapeElement.getAttribute(ATTR_KD).isEmpty()) {
+                        material.setKD(parseDouble3(shapeElement.getAttribute(ATTR_KD)));
+                        hasMaterialAttrs = true;
+                    }
+                    if (!shapeElement.getAttribute(ATTR_KS).isEmpty()) {
+                        material.setKS(parseDouble3(shapeElement.getAttribute(ATTR_KS)));
+                        hasMaterialAttrs = true;
+                    }
+                    if (!shapeElement.getAttribute(ATTR_SHININESS).isEmpty()) {
+                        material.setShininess(Integer.parseInt(shapeElement.getAttribute(ATTR_SHININESS)));
+                        hasMaterialAttrs = true;
+                    }
+
+                    if (hasMaterialAttrs) {
+                        geometry.setMaterial(material);
                     }
 
                     geometries.add(geometry);
@@ -190,8 +287,23 @@ public class XmlSceneParser {
     }
 
     /**
+     * Helper method to convert a space-separated string into a Vector object.
+     *
+     * @param vectorStr string format "X Y Z"
+     * @return the parsed Vector
+     */
+    private static Vector parseVector(String vectorStr) {
+        String[] parts = vectorStr.trim().split("\\s+");
+        return new Vector(
+                Double.parseDouble(parts[0]),
+                Double.parseDouble(parts[1]),
+                Double.parseDouble(parts[2])
+        );
+    }
+
+    /**
      * Helper method to convert a space-separated string into a Double3 object.
-     * Supports both single values (e.g., "0.4") and triplets (e.g., "0 0.8 0").
+     * Supports both single values (e.g., "0.4") and triplets (e.g., "0.2 0.6 0.4").
      *
      * @param double3Str string format "X" or "X Y Z"
      * @return the parsed Double3
@@ -201,7 +313,6 @@ public class XmlSceneParser {
         if (parts.length == 1) {
             return new Double3(Double.parseDouble(parts[0]));
         } else {
-
             return new Double3(
                     Double.parseDouble(parts[0]),
                     Double.parseDouble(parts[1]),
