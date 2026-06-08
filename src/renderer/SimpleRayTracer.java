@@ -1,5 +1,6 @@
 package renderer;
 
+import java.util.List;
 import lighting.LightSource;
 import primitives.Color;
 import primitives.Double3;
@@ -14,6 +15,8 @@ import static geometries.api.Intersectable.Intersection;
  * * @author Maor
  */
 public class SimpleRayTracer extends RayTracerBase {
+
+    private static final double DELTA = 0.1;
 
     /**
      * Constructor for SimpleRayTracer.
@@ -82,8 +85,9 @@ public class SimpleRayTracer extends RayTracerBase {
         Color color = Color.BLACK;
 
         for (LightSource lightSource : _scene.lights) {
-            // Check if the light source illuminates the correct side of the surface
-            if (preprocessLightSource(intersection, lightSource)) {
+            // 1. preprocessLightSource: Updates the intersection with the current light's vectors and checks if it hits the correct side.
+            // 2. unshaded: Only runs if step 1 is true (short-circuit &&), checking if the light is blocked by other objects.
+            if (preprocessLightSource(intersection, lightSource) && unshaded(intersection)) {
 
                 // Fetch the light intensity reaching this point
                 Color lightIntensity = lightSource.getIntensity(intersection.point);
@@ -144,5 +148,41 @@ public class SimpleRayTracer extends RayTracerBase {
 
         // Step 4: Scale by the material's specular coefficient
         return intersection.material.kS.scale(factor);
+    }
+
+
+    /**
+     * Checks if a point is unshaded by other objects in the scene.
+     *
+     * @param intersection the intersection point (contains cached data like normal, light, and l)
+     * @return true if the point is unshaded, false if it is shaded
+     */
+    private boolean unshaded(Intersection intersection) {
+        // Shadow ray is in the opposite direction to the light ray
+        Vector lightDirection = intersection.l.scale(-1);
+
+        // Create the shadow ray using the new constructor that shifts the head by DELTA
+        Ray shadowRay = new Ray(intersection.point, lightDirection, intersection.normal);
+
+        // Find intersections with the shadow ray
+        List<Intersection> intersections = _scene.geometries.calcIntersections(shadowRay);
+
+        // If there are no intersections, the point is definitely unshaded
+        if (intersections == null) {
+            return true;
+        }
+
+        // Get the distance from the point to the light source
+        double lightDistance = intersection.light.getDistance(intersection.point);
+
+        // Check if any intersection is closer than the light source
+        for (Intersection geo : intersections) {
+            // If the distance to the intersection is less than the distance to the light
+            if (primitives.Util.alignZero(geo.point.distance(intersection.point) - lightDistance) <= 0) {
+                return false; // The point is shaded
+            }
+        }
+
+        return true;
     }
 }

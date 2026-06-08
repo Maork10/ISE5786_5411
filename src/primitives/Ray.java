@@ -34,6 +34,22 @@ public class Ray {
         _direction = direction.normalize();
     }
 
+    private static final double DELTA = 0.1;
+
+    /**
+     * Constructor for a ray shifted by DELTA along the normal to avoid self-intersections.
+     *
+     * @param head      the original starting point
+     * @param direction the direction of the ray
+     * @param normal    the normal at the starting point
+     */
+    public Ray(Point head, Vector direction, Vector normal) {
+        // Move the head of the ray by DELTA in the direction of the normal or its opposite
+        Vector epsVector = normal.scale(normal.dotProduct(direction) > 0 ? DELTA : -DELTA);
+        this._origin = head.add(epsVector);
+        this._direction = direction.normalize();
+    }
+
     /**
      * Getter for the ray's origin point.
      *

@@ -24,4 +24,12 @@ public interface LightSource {
      * @return the normalized direction vector (l)
      */
     public Vector getL(Point p);
+
+    /**
+     * Calculates the distance from the light source to a given point.
+     *
+     * @param point the point to calculate the distance to
+     * @return the distance
+     */
+    double getDistance(Point point);
 }

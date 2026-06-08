@@ -70,4 +70,6 @@ abstract class RayTracerBase {
         // The light and the viewer must be on the same side of the surface
         return intersection.ln * intersection.vn > 0;
     }
+
+
 }

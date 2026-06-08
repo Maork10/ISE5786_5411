@@ -70,4 +70,9 @@ public class PointLight extends Light implements LightSource {
         // The vector from the light position to the point, normalized
         return p.subtract(_position).normalize();
     }
+
+    @Override
+    public double getDistance(Point point) {
+        return _position.distance(point);
+    }
 }

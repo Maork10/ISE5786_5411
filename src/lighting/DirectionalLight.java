@@ -38,4 +38,9 @@ public class DirectionalLight extends Light implements LightSource {
         // The direction is constant for all points
         return _direction;
     }
+
+    @Override
+    public double getDistance(Point point) {
+        return Double.POSITIVE_INFINITY;
+    }
 }
