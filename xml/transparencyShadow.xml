@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scene background-color="0 0 0">
+    <ambient-light color="255 255 255" kA="0.15"/>
+    <geometries>
+        <triangle p0="-150 -150 -115" p1="150 -150 -135" p2="75 75 -150"
+                  kD="0.5" kS="0.5" shininess="30"/>
+
+        <triangle p0="-150 -150 -115" p1="75 75 -150" p2="-75 75 -140"
+                  kD="0.5" kS="0.5" shininess="30"/>
+
+        <sphere center="0 0 -11" radius="30" emission="0 0 255"
+                kD="0.2" kS="0.2" shininess="20" kT="0.3"/>
+    </geometries>
+    <lights>
+        <spot-light color="700 400 400" position="40 40 115" direction="-1 -1 -4"
+                    kC="1" kL="0.0000004" kQ="0.0000002"/>
+    </lights>
+</scene>

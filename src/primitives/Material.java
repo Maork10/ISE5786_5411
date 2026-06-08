@@ -26,6 +26,53 @@ public class Material {
      */
     public int nShininess = 0;
 
+    public Double3 kT = Double3.ZERO;
+    public Double3 kR = Double3.ZERO;
+
+    /**
+     * Sets the transparency attenuation factor.
+     *
+     * @param kT the transparency attenuation factor
+     * @return this material object for chaining
+     */
+    public Material setKt(Double3 kT) {
+        this.kT = kT;
+        return this;
+    }
+
+    /**
+     * Sets the transparency attenuation factor using a double value.
+     *
+     * @param kT the transparency attenuation factor
+     * @return this material object for chaining
+     */
+    public Material setKt(double kT) {
+        this.kT = new Double3(kT);
+        return this;
+    }
+
+    /**
+     * Sets the reflection attenuation factor.
+     *
+     * @param kR the reflection attenuation factor
+     * @return this material object for chaining
+     */
+    public Material setKr(Double3 kR) {
+        this.kR = kR;
+        return this;
+    }
+
+    /**
+     * Sets the reflection attenuation factor using a double value.
+     *
+     * @param kR the reflection attenuation factor
+     * @return this material object for chaining
+     */
+    public Material setKr(double kR) {
+        this.kR = new Double3(kR);
+        return this;
+    }
+
 
     /**
      * Default constructor to satisfy JavaDoc generator.

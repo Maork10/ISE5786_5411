@@ -146,6 +146,13 @@ public class XmlSceneParser {
         return geometries;
     }
 
+    /**
+     * Applies common attributes such as emission and material properties
+     * (including transparency and reflection) from an XML element to a geometry.
+     *
+     * @param geometry the geometry object to be updated
+     * @param element  the XML element containing the attributes
+     */
     private static void applyCommonGeometryAttributes(Geometry geometry, Element element) {
         // Emission
         String emissionStr = element.getAttribute("emission");
@@ -174,6 +181,18 @@ public class XmlSceneParser {
             hasMaterialAttrs = true;
         }
 
+        // --- Stage 8 additions: Transparency and Reflection ---
+
+        if (!element.getAttribute("kT").isEmpty()) {
+            material.setKt(XmlUtils.parseDouble3(element.getAttribute("kT")));
+            hasMaterialAttrs = true;
+        }
+        if (!element.getAttribute("kR").isEmpty()) {
+            material.setKr(XmlUtils.parseDouble3(element.getAttribute("kR")));
+            hasMaterialAttrs = true;
+        }
+
+        // Apply material to geometry if any attribute was found
         if (hasMaterialAttrs) {
             geometry.setMaterial(material);
         }

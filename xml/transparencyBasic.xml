@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scene background-color="0 0 0">
+    <ambient-light color="255 255 255" kA="0.15"/>
+    <geometries>
+        <sphere center="0 0 -50" radius="50" emission="0 0 255"
+                kD="0.3" kS="0.3" shininess="100" kT="0.3"/>
+
+        <sphere center="0 0 -50" radius="25" emission="255 0 0"
+                kD="0.4" kS="0.5" shininess="100"/>
+    </geometries>
+    <lights>
+        <spot-light color="1000 600 0" position="-100 -100 500" direction="-1 -1 -2"
+                    kC="1" kL="0.0002" kQ="0.0000002"/>
+    </lights>
+</scene>
