@@ -1,10 +1,10 @@
 package renderer;
 
+import java.util.LinkedList;
+import java.util.List;
 import java.util.MissingResourceException;
-import primitives.Color;
-import primitives.Point;
-import primitives.Ray;
-import primitives.Vector;
+import java.util.stream.IntStream;
+import primitives.*;
 import scene.Scene;
 import static primitives.Util.isZero;
 
@@ -31,6 +31,21 @@ public class Camera implements Cloneable {
 
     private int _nX = DEFAULT_RESOLUTION;
     private int _nY = DEFAULT_RESOLUTION;
+
+
+    // Super-sampling parameters
+    private int antiAliasingFactor = 1; // 1 means no Anti-aliasing (1x1 ray)
+    private int dofFactor = 1;          // 1 means no Depth of Field (1x1 ray)
+    private double apertureSize = 0d;   // 0 means pinhole camera (no DOF)
+    private double focalDistance = 100d;// Distance to the focal plane
+    private boolean useJitter = true;   // Bonus 3: Jittered sampling
+
+
+    // Multi-threading parameters
+    private int threadsCount = 0; // 0 means multi-threading is off
+    private static final int SPARE_THREADS = 2; // Reserve cores for the OS/JVM
+    private double printInterval = 0; // 0 means no printing
+    private PixelManager pixelManager;
 
     // --- Rendering Engine Components ---
     /**
@@ -66,31 +81,57 @@ public class Camera implements Cloneable {
     // ================= Rendering Methods =================
 
     /**
-     * Renders the image by casting a ray for every pixel in the view plane.
-     * Loops through all pixels and calculates their color.
+     * Renders the image using the configured multi-threading level.
      *
      * @return this camera instance (for method chaining)
      */
     public Camera renderImage() {
-        for (int i = 0; i < _nY; ++i) {
-            for (int j = 0; j < _nX; ++j) {
-                castRay(j, i);
-            }
+        // Initialize the pixel manager
+        pixelManager = new PixelManager(_nY, _nX, printInterval);
+
+        switch (threadsCount) {
+            case 0: // No threads
+                renderImageNoThreads();
+                break;
+            case -1: // Java Parallel Streams
+                renderImageStream();
+                break;
+            default: // Raw threads (threadsCount > 0)
+                renderImageRawThreads();
+                break;
         }
+
         return this;
     }
 
     /**
-     * Helper method to cast a single ray through a specific pixel,
-     * trace it, and write the resulting color to the image.
-     *
-     * @param xIndex the column index of the pixel (X-axis)
-     * @param yIndex the row index of the pixel (Y-axis)
+     * Casts ray(s) through a given pixel and writes the color to the image.
+     * Automatically chooses between a single ray or a beam of rays based on configuration.
      */
-    private void castRay(int xIndex, int yIndex) {
-        Ray ray = constructRay(_nX, _nY, xIndex, yIndex);
-        Color pixelColor = _rayTracer.traceRay(ray);
-        _imageWriter.writePixel(xIndex, yIndex, pixelColor);
+    private void castRay(int j, int i) {
+
+
+        if (antiAliasingFactor == 1 && dofFactor == 1) {
+            Ray ray = constructRay(_nX, _nY, j, i);
+            Color pixelColor = _rayTracer.traceRay(ray);
+            _imageWriter.writePixel(j, i, pixelColor);
+            return;
+        }
+
+
+        List<Ray> rays = constructRaysThroughPixel(j, i);
+        Color pixelColor = Color.BLACK;
+
+        for (Ray ray : rays) {
+            pixelColor = pixelColor.add(_rayTracer.traceRay(ray));
+        }
+
+        pixelColor = pixelColor.reduce(rays.size());
+        _imageWriter.writePixel(j, i, pixelColor);
+
+        if (pixelManager != null) {
+            pixelManager.pixelDone();
+        }
     }
 
     /**
@@ -148,6 +189,7 @@ public class Camera implements Cloneable {
         return new Ray(_p0, pIJ.subtract(_p0));
     }
 
+
     /**
      * Convenience method to construct a ray using the camera's internal resolution fields.
      *
@@ -157,6 +199,115 @@ public class Camera implements Cloneable {
      */
     public Ray constructRay(int column, int row) {
         return constructRay(this._nX, this._nY, column, row);
+    }
+
+    /**
+     * Constructs a beam of rays through a specific pixel.
+     *
+     * @param j pixel X coordinate
+     * @param i pixel Y coordinate
+     * @return a List of Rays to be traced
+     */
+    public List<Ray> constructRaysThroughPixel(int j, int i) {
+        List<Ray> rays = new java.util.LinkedList<>();
+
+        double rY = _height / _nY;
+        double rX = _width / _nX;
+        double yI = -(i - (_nY - 1) / 2d) * rY;
+        double xJ = (j - (_nX - 1) / 2d) * rX;
+
+        Point pIJ = _vpCenter;
+        if (!primitives.Util.isZero(xJ)) pIJ = pIJ.add(_vRight.scale(xJ));
+        if (!primitives.Util.isZero(yI)) pIJ = pIJ.add(_vUp.scale(yI));
+
+
+        // 2. Depth of Field (DoF) mode
+        if (apertureSize > 0 && dofFactor > 1) {
+            Vector dir = pIJ.subtract(_p0).normalize();
+            double t = focalDistance / _vTo.dotProduct(dir);
+            Point focalPoint = _p0.add(dir.scale(t));
+
+            Blackboard blackboard = new Blackboard()
+                    .setSize(apertureSize)
+                    .setResolution(dofFactor)
+                    .setCircle(true)
+                    .setUseJitter(useJitter);
+
+            for (Point2D offset : blackboard.generatePoints()) {
+                Point pStart = _p0;
+                if (!primitives.Util.isZero(offset.x)) pStart = pStart.add(_vRight.scale(offset.x));
+                if (!primitives.Util.isZero(offset.y)) pStart = pStart.add(_vUp.scale(offset.y));
+
+                rays.add(new Ray(pStart, focalPoint.subtract(pStart)));
+            }
+        }
+        // 3. Anti-Aliasing (AA) mode
+        else {
+            Blackboard blackboard = new Blackboard()
+                    .setSize(rX)
+                    .setResolution(antiAliasingFactor)
+                    .setCircle(false)
+                    .setUseJitter(useJitter);
+
+            for (Point2D offset : blackboard.generatePoints()) {
+                Point pSample = pIJ;
+                if (!primitives.Util.isZero(offset.x)) pSample = pSample.add(_vRight.scale(offset.x));
+                if (!primitives.Util.isZero(offset.y)) pSample = pSample.add(_vUp.scale(offset.y));
+
+                rays.add(new Ray(_p0, pSample.subtract(_p0)));
+            }
+        }
+
+        return rays;
+    }
+
+
+    /**
+     * Render image without multi-threading.
+     */
+    private void renderImageNoThreads() {
+        for (int i = 0; i < _nY; ++i) {
+            for (int j = 0; j < _nX; ++j) {
+                castRay(j, i);
+            }
+        }
+    }
+
+    /**
+     * Render image using multi-threading by parallel streaming.
+     */
+    private void renderImageStream() {
+        IntStream.range(0, _nY).parallel().forEach(i ->
+                IntStream.range(0, _nX).parallel().forEach(j ->
+                        castRay(j, i)
+                )
+        );
+    }
+
+    /**
+     * Render image using multi-threading by creating raw threads.
+     */
+    private void renderImageRawThreads() {
+        var threads = new LinkedList<Thread>();
+        int threadsToCreate = threadsCount;
+
+        while (threadsToCreate-- > 0) {
+            threads.add(new Thread(() -> {
+                PixelManager.Pixel pixel;
+                while ((pixel = pixelManager.nextPixel()) != null) {
+                    castRay(pixel.col(), pixel.row());
+                }
+            }));
+        }
+
+
+        for (var thread : threads) thread.start();
+
+
+        try {
+            for (var thread : threads) thread.join();
+        } catch (InterruptedException ignored) {
+        }
     }
 
     @Override
@@ -177,6 +328,22 @@ public class Camera implements Cloneable {
         private Point _target = null;
         private Vector _to = null;
         private Vector _up = DEFAULT_UP;
+
+
+        // Super-sampling parameters
+        private int antiAliasingFactor = 1; // 1 means no Anti-aliasing (1x1 ray)
+        private int dofFactor = 1;          // 1 means no Depth of Field (1x1 ray)
+        private double apertureSize = 0d;   // 0 means pinhole camera (no DOF)
+        private double focalDistance = 100d;// Distance to the focal plane
+        private boolean useJitter = true;   // Bonus 3: Jittered sampling
+
+
+        // Multi-threading parameters
+        private int threadsCount = 0; // 0 means multi-threading is off
+        private static final int SPARE_THREADS = 2; // Reserve cores for the OS/JVM
+        private double printInterval = 0; // 0 means no printing
+        private PixelManager pixelManager;
+
 
         /**
          * Default constructor for the Builder.
@@ -241,6 +408,70 @@ public class Camera implements Cloneable {
             return this;
         }
 
+
+        /**
+         * Sets the Anti-Aliasing factor (resolution of the pixel grid).
+         *
+         * @param factor the N in an NxN grid (e.g., 9 for 81 rays). 1 turns it off.
+         */
+        public Builder setAntiAliasingFactor(int factor) {
+            this.antiAliasingFactor = Math.max(1, factor);
+            return this;
+        }
+
+        /**
+         * Sets the Depth of Field parameters.
+         *
+         * @param apertureSize  the diameter of the camera lens opening (0 turns DOF off).
+         * @param focalDistance the distance from the camera to the focal plane.
+         * @param factor        the N in an NxN grid for the aperture.
+         */
+        public Builder setDepthOfField(double apertureSize, double focalDistance, int factor) {
+            this.apertureSize = Math.max(0, apertureSize);
+            this.focalDistance = Math.max(0.1, focalDistance);
+            this.dofFactor = Math.max(1, factor);
+            return this;
+        }
+
+        /**
+         * Enables or disables Jittered sampling.
+         */
+        public Builder setUseJitter(boolean useJitter) {
+            this.useJitter = useJitter;
+            return this;
+        }
+
+
+        /**
+         * Sets the multithreading level.
+         * 0 = no multithreading (default)
+         * -1 = parallel stream processing
+         * -2 = use all available logical cores minus SPARE_THREADS
+         * >0 = exact number of threads
+         */
+        public Builder setMultithreading(int threads) {
+            if (threads < -2)
+                throw new IllegalArgumentException("Multithreading parameter must be -2 or higher");
+
+            if (threads == -2) {
+                int cores = Runtime.getRuntime().availableProcessors() - SPARE_THREADS;
+                this.threadsCount = Math.max(1, cores); // At least 1 core
+            } else {
+                this.threadsCount = threads;
+            }
+            return this;
+        }
+
+        /**
+         * Sets the debug printing interval in seconds.
+         */
+        public Builder setDebugPrint(double interval) {
+            if (interval < 0)
+                throw new IllegalArgumentException("Interval parameter must be non-negative");
+            this.printInterval = interval;
+            return this;
+        }
+
         /**
          * Finalizes the construction of the Camera.
          *
@@ -250,6 +481,16 @@ public class Camera implements Cloneable {
             checkResolution(); // Automatically initializes ImageWriter
             checkLocationAndDirection();
             checkViewPlane();
+
+            _camera.antiAliasingFactor = this.antiAliasingFactor;
+            _camera.dofFactor = this.dofFactor;
+            _camera.apertureSize = this.apertureSize;
+            _camera.focalDistance = this.focalDistance;
+            _camera.useJitter = this.useJitter;
+
+
+            _camera.threadsCount = this.threadsCount;
+            _camera.printInterval = this.printInterval;
 
             // Default safe initialization if no ray tracer was provided
             if (_camera._rayTracer == null) {
@@ -316,4 +557,6 @@ public class Camera implements Cloneable {
             _camera._pixelHeight = _camera._height / _camera._nY;
         }
     }
+
+
 }
