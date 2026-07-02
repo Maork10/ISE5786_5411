@@ -62,6 +62,9 @@ public class Camera implements Cloneable {
     private double _pixelWidth;
     private double _pixelHeight;
 
+    private boolean useAdaptive = false;
+    private int adaptiveMaxDepth = 3; // 3 means 5x5 equivalent. 4 means 9x9 equivalent.
+
     /**
      * Private default constructor.
      * Prevents direct instantiation from outside, enforcing the use of the Builder.
@@ -104,29 +107,88 @@ public class Camera implements Cloneable {
         return this;
     }
 
-    /**
-     * Casts ray(s) through a given pixel and writes the color to the image.
-     * Automatically chooses between a single ray or a beam of rays based on configuration.
-     */
     private void castRay(int j, int i) {
-
-
-        if (antiAliasingFactor == 1 && dofFactor == 1) {
-            Ray ray = constructRay(_nX, _nY, j, i);
-            Color pixelColor = _rayTracer.traceRay(ray);
-            _imageWriter.writePixel(j, i, pixelColor);
-            return;
-        }
-
-
-        List<Ray> rays = constructRaysThroughPixel(j, i);
         Color pixelColor = Color.BLACK;
 
-        for (Ray ray : rays) {
-            pixelColor = pixelColor.add(_rayTracer.traceRay(ray));
+
+        double rY = _height / _nY;
+        double rX = _width / _nX;
+        double yI = -(i - (_nY - 1) / 2d) * rY;
+        double xJ = (j - (_nX - 1) / 2d) * rX;
+
+        Point pIJ = _vpCenter;
+        if (!primitives.Util.isZero(xJ)) pIJ = pIJ.add(_vRight.scale(xJ));
+        if (!primitives.Util.isZero(yI)) pIJ = pIJ.add(_vUp.scale(yI));
+
+
+        if (useAdaptive) {
+
+            java.util.function.BiFunction<Double, Double, Color> colorProvider;
+
+
+            if (dofFactor > 1 && apertureSize > 0) {
+
+
+                Vector dir = pIJ.subtract(_p0).normalize();
+                double t = focalDistance / _vTo.dotProduct(dir);
+                Point focalPoint = _p0.add(dir.scale(t));
+
+
+                colorProvider = (dx, dy) -> {
+                    Point pStart = _p0;
+                    if (!primitives.Util.isZero(dx)) pStart = pStart.add(_vRight.scale(dx));
+                    if (!primitives.Util.isZero(dy)) pStart = pStart.add(_vUp.scale(dy));
+                    return _rayTracer.traceRay(new Ray(pStart, focalPoint.subtract(pStart)));
+                };
+
+
+                double halfAperture = apertureSize / 2;
+                pixelColor = AdaptiveSuperSampling.adaptGrid(0, 0, apertureSize, apertureSize, 1, adaptiveMaxDepth,
+                        colorProvider.apply(-halfAperture, halfAperture),  // Top-Left
+                        colorProvider.apply(halfAperture, halfAperture),   // Top-Right
+                        colorProvider.apply(-halfAperture, -halfAperture), // Bottom-Left
+                        colorProvider.apply(halfAperture, -halfAperture),  // Bottom-Right
+                        colorProvider);
+
+            } else {
+
+                final Point finalPIJ = pIJ;
+                colorProvider = (dx, dy) -> {
+                    Point pSample = finalPIJ;
+                    if (!primitives.Util.isZero(dx)) pSample = pSample.add(_vRight.scale(dx));
+                    if (!primitives.Util.isZero(dy)) pSample = pSample.add(_vUp.scale(dy));
+                    return _rayTracer.traceRay(new Ray(_p0, pSample.subtract(_p0)));
+                };
+
+
+                double halfRX = rX / 2;
+                double halfRY = rY / 2;
+                pixelColor = AdaptiveSuperSampling.adaptGrid(0, 0, rX, rY, 1, adaptiveMaxDepth,
+                        colorProvider.apply(-halfRX, halfRY),  // Top-Left
+                        colorProvider.apply(halfRX, halfRY),   // Top-Right
+                        colorProvider.apply(-halfRX, -halfRY), // Bottom-Left
+                        colorProvider.apply(halfRX, -halfRY),  // Bottom-Right
+                        colorProvider);
+            }
+
+        } else {
+
+
+            if (antiAliasingFactor == 1 && dofFactor == 1) {
+
+                Ray ray = constructRay(_nX, _nY, j, i);
+                pixelColor = _rayTracer.traceRay(ray);
+            } else {
+
+                List<Ray> rays = constructRaysThroughPixel(j, i);
+                for (Ray ray : rays) {
+                    pixelColor = pixelColor.add(_rayTracer.traceRay(ray));
+                }
+                pixelColor = pixelColor.reduce(rays.size());
+            }
         }
 
-        pixelColor = pixelColor.reduce(rays.size());
+
         _imageWriter.writePixel(j, i, pixelColor);
 
         if (pixelManager != null) {
@@ -345,6 +407,9 @@ public class Camera implements Cloneable {
         private PixelManager pixelManager;
 
 
+        private boolean useAdaptive = false;
+        private int adaptiveMaxDepth = 3; // 3 means 5x5 equivalent. 4 means 9x9 equivalent.
+
         /**
          * Default constructor for the Builder.
          */
@@ -472,6 +537,20 @@ public class Camera implements Cloneable {
             return this;
         }
 
+
+        /**
+         * Enables and configures Adaptive Super-Sampling (ASS).
+         *
+         * @param enable   true to turn ON adaptive sampling
+         * @param maxDepth the maximum recursion depth (e.g., 3 or 4)
+         */
+        public Builder setAdaptive(boolean enable, int maxDepth) {
+            this.useAdaptive = enable;
+            this.adaptiveMaxDepth = Math.max(1, maxDepth);
+            return this;
+        }
+
+
         /**
          * Finalizes the construction of the Camera.
          *
@@ -491,6 +570,9 @@ public class Camera implements Cloneable {
 
             _camera.threadsCount = this.threadsCount;
             _camera.printInterval = this.printInterval;
+
+            _camera.useAdaptive = this.useAdaptive;
+            _camera.adaptiveMaxDepth = this.adaptiveMaxDepth;
 
             // Default safe initialization if no ray tracer was provided
             if (_camera._rayTracer == null) {
